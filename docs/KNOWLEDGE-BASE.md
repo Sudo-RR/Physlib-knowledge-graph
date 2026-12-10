@@ -8,6 +8,8 @@ Make formalised mathematics queryable as structured data, with PhysLib City one 
 
 ## Architecture and technical defaults
 
+The separately authorised [headless Mathlib City backend](mathlib-backend-parity.md) is an opt-in complete kernel inventory and read-only in-memory query companion. It neither changes the approved Physlib interface nor marks K0–K7 delivered. Its complete coverage claim concerns kernel constants in the pinned Mathlib modules; dependency records remain direct expression references, not certification or semantic-use completeness. SQLite ingestion, canonical cross-artifact evidence contracts and the acceptance criteria below remain separate planned work.
+
 Pinned PhysLib / PhyslibAlpha / QuantumInfo, exact referenced Mathlib endpoints, Lean environment and API maps → existing extraction artifacts → validated canonical normalisation → SQLite knowledge database → typed deterministic query/analytics layer → static versioned manifests and bounded shards → existing city and future agent clients.
 
 Start with portable SQLite and Python standard library (sqlite3), SQL indexes and recursive CTEs. Python graph algorithms or NetworkX only when demonstrated useful. Provide inspectable programmatic/CLI queries and static exports; browser consumes only required data and runs bounded local queries. GitHub Pages remains static. Do not require a server, Neo4j, vector DB or LangGraph for K0–K4. Evaluate vector retrieval and orchestration in K7; natural-language questions eventually compile to validated typed operations, never unrestricted model-generated execution. These are implementation defaults, not claims of deployed functionality.

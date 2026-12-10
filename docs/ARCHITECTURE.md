@@ -21,6 +21,8 @@ flowchart LR
 
 All stages are static-build or browser-local. No hosted backend, vector database, LLM API call or runtime Lean compiler is required by the current city.
 
+An optional, independent headless Mathlib backend is available through `scripts/serve-mathlib-city.mjs`. Its complete module/kernel declaration datasets, read-only JSON queries and separate package do not participate in this browser flow or Pages deployment. See [Mathlib backend scope and verification](mathlib-backend-parity.md). This in-memory companion does not implement the planned K0–K7 canonical SQLite knowledge base.
+
 ## Locate the code
 
 | Responsibility | Entry point(s) |

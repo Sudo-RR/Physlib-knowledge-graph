@@ -3,9 +3,10 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { validateGraph } from './validate.mjs';
 import { validateDeclarations, declarationNeighborhood } from '../site/declarations.js';
+import { readDeclarationSnapshot } from './mathlib-city-files.mjs';
 
 export async function readDeclarationPair(graphFile, declarationFile) {
-  const [graph, declarations] = await Promise.all([graphFile, declarationFile].map(async file => JSON.parse(await readFile(file, 'utf8'))));
+  const [graph, declarations] = await Promise.all([readFile(graphFile,'utf8').then(JSON.parse),readDeclarationSnapshot(declarationFile)]);
   const graphErrors = validateGraph(graph);
   if (graphErrors.length) throw Error(`Invalid module snapshot:\n${graphErrors.join('\n')}`);
   const errors = validateDeclarations(declarations, graph);

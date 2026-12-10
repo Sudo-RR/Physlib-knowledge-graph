@@ -1,0 +1,69 @@
+name: Mathlib City backend
+
+on:
+  workflow_dispatch:
+    inputs:
+      physlib_revision:
+        description: Physlib revision whose Mathlib pin should be indexed
+        required: true
+        default: 4e2182f2b6f0a54207a2fa62002c264217f875d6
+      runner:
+        description: Runner label with enough RAM for whole-library extraction (16 GB or more)
+        required: true
+        default: ubuntu-latest
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check out pinned source libraries
+        env:
+          PHYSLIB_REVISION: ${{ inputs.physlib_revision }}
+        run: |
+          git clone https://github.com/leanprover-community/physlib.git .physlib-source
+          git -C .physlib-source checkout --detach "$PHYSLIB_REVISION"
+          git clone https://github.com/leanprover-community/mathlib4.git .physlib-source/.lake/packages/mathlib
+          git -C .physlib-source/.lake/packages/mathlib checkout --detach "$(node scripts/mathlib-pin.mjs .physlib-source)"
+          node scripts/extract.mjs
+          node scripts/extract-mathlib.mjs
+      - name: Install the pinned Lean toolchain
+        run: |
+          curl --fail --location https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
+          sh /tmp/elan-init.sh -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install "$(cat .physlib-source/.lake/packages/mathlib/lean-toolchain)"
+      - name: Restore Mathlib artifacts
+        working-directory: .physlib-source/.lake/packages/mathlib
+        run: lake exe cache get
+      - name: Extract all declarations and generate the headless city
+        run: |
+          export ELAN_TOOLCHAIN="$(cat .physlib-source/.lake/packages/mathlib/lean-toolchain)"
+          node scripts/extract-mathlib-declarations.mjs
+          node --max-old-space-size=12288 scripts/audit-mathlib-city.mjs --physlib site/data/graph.json --bridge site/data/mathlib-bridge.json
+      - name: Verify backend parity
+        env:
+          LEAN_BIN: lean
+        run: |
+          export ELAN_TOOLCHAIN="$(cat .physlib-source/.lake/packages/mathlib/lean-toolchain)"
+          node --test test/mathlib-city.test.mjs test/mathlib-declarations.test.mjs test/mathlib-parity.test.mjs test/mathlib-extract.test.mjs
+      - name: Save backend data without deploying a frontend
+        uses: actions/upload-artifact@v4
+        with:
+          name: mathlib-city-backend
+          path: |
+            site/data/mathlib.json
+            site/data/graph.json
+            site/data/mathlib-bridge.json
+            site/data/mathlib-city.json
+            site/data/mathlib-city.json.audit.json
+            site/data/mathlib-declarations.json
+            site/data/mathlib-declarations.json.shards/*.json
+          if-no-files-found: error
