@@ -84,6 +84,9 @@ jobs:
           SOURCE: ${{ matrix.source }}
           REVISION: ${{ matrix.revision }}
         run: |
+          # The unprivileged container uses UID 1000; hosted runner UID can differ.
+          # Transfer only the fixed artifact-output subtree after the container exits.
+          sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/city-work/out"
           python3 tools/package_graph.py "$RUNNER_TEMP/city-work/out/$SOURCE-$REVISION" dist/graphs
           docker image inspect city-worker --format '{{.Id}}' > dist/graphs/worker-image-${SOURCE}.txt
       - uses: actions/upload-artifact@v4
