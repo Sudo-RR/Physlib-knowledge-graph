@@ -74,7 +74,7 @@ const run=(command,args,options)=>new Promise((resolve,reject)=>{
   child.once('error',reject);child.once('exit',(code,signal)=>code===0?resolve():reject(Error(`${command} failed (${signal??code}).`)));
 });
 
-export async function extractMathlibDeclarations({root='.physlib-source/.lake/packages/mathlib',graphFile='site/data/mathlib.json',output='site/data/mathlib-declarations.json',lean=process.env.LEAN_BIN||'lean',lake=process.env.LAKE_BIN||'lake',skipBuild=false,batchSize=64,multiPass=false,modules,sourceId='mathlib',buildPrepared=false}={}) {
+export async function extractMathlibDeclarations({root='.physlib-source/.lake/packages/mathlib',graphFile='site/data/mathlib.json',output='site/data/mathlib-declarations.json',lean=process.env.LEAN_BIN||'lean',lake=process.env.LAKE_BIN||'lake',skipBuild=false,batchSize=64,multiPass=false,modules,sourceId='mathlib'}={}) {
   root=path.resolve(root);graphFile=path.resolve(graphFile);output=path.resolve(output);
   if(output===graphFile)throw Error('Declaration output must not overwrite the module snapshot.');
   if(!Number.isInteger(batchSize)||batchSize<1)throw Error('Invalid batch size.');
@@ -103,6 +103,7 @@ export async function extractMathlibDeclarations({root='.physlib-source/.lake/pa
     const source={repository:graph.source.repository,revision:graph.source.revision,toolchain:graph.source.toolchain,
       extractor:{name:'lean-kernel-declarations',version:'1.1.0'},extractorSha256:hash(await readFile(extractor)),
       adapterSha256:hash(await readFile(fileURLToPath(import.meta.url))),
+      environmentAdapterSha256:hash(await readFile(new URL('./declaration-environment.mjs',import.meta.url))),
       generatedAt:new Date().toISOString(),scope:'all kernel constants owned by requested modules, including generated constants',
       buildVerified:!skipBuild,
       sourceId,environment:context.environment,environmentId:context.environment.id,dependencyMathlib:context.dependencyMathlib,
@@ -111,7 +112,7 @@ export async function extractMathlibDeclarations({root='.physlib-source/.lake/pa
       dependencySemantics:'Direct constants in types (statement), theorem values (proof), and other values (unspecified); external names remain unindexed.'};
     const shards=[],coverage=[],counts={declarations:0,dependencies:0};
     const shardDirectory=`${output}.shards`;
-    const keyFor=selected=>hash(JSON.stringify([graph.source.revision,graph.source.toolchain,source.extractorSha256,source.adapterSha256,skipBuild,selected]));
+    const keyFor=selected=>hash(JSON.stringify([sourceId,graph.source.revision,graph.source.toolchain,source.environmentId,source.extractorSha256,source.adapterSha256,source.environmentAdapterSha256,skipBuild,selected]));
     const cacheFiles=selected=>{const key=keyFor(selected),file=path.join(shardDirectory,`${key}.json`);return {key,file,meta:`${file}.meta`};};
     const hasCheckpoint=async selected=>{
       const cache=cacheFiles(selected);
@@ -128,7 +129,7 @@ export async function extractMathlibDeclarations({root='.physlib-source/.lake/pa
       }
       if(pending.length){
         // Build import roots once. Validate reachability before relying on an umbrella target.
-        if(!skipBuild&&!buildPrepared){
+        if(!skipBuild){
           const wanted=new Set(pending),byId=new Map(graph.modules.map(m=>[m.id,m])),imported=new Set();
           for(const module of pending)for(const imp of byId.get(module).imports)if(wanted.has(imp.module))imported.add(imp.module);
           const roots=pending.filter(m=>!imported.has(m)),seen=new Set(roots),queue=[...roots];
@@ -187,7 +188,9 @@ export async function extractMathlibDeclarations({root='.physlib-source/.lake/pa
       }
       if(!part){
         if(multiPass){
-          if(!skipBuild&&!buildPrepared)await run(lake,['build',...selected.map(m=>`+${m}`)],{cwd:root});
+          if(!skipBuild)await run(lake,['build',...selected.map(m=>`+${m}`)],{cwd:root});
+          context=await extractionContext(root,graph,sourceId,{verifyCheckouts:!skipBuild,selectedModules:requested});
+          source.environment=context.environment;source.environmentId=context.environment.id;source.dependencyMathlib=context.dependencyMathlib;
           await writeFile(list,selected.join('\n'));
           await run(lean,['--run',extractor,list,file],{cwd:root,env});
         }
@@ -202,7 +205,7 @@ export async function extractMathlibDeclarations({root='.physlib-source/.lake/pa
     }
     check();
     if(!skipBuild)await extractionContext(root,graph,sourceId,{verifyCheckouts:true,selectedModules:requested});
-    if(hash(await readFile(extractor))!==source.extractorSha256||hash(await readFile(fileURLToPath(import.meta.url)))!==source.adapterSha256)throw Error('Extractor code changed during extraction.');
+    if(hash(await readFile(extractor))!==source.extractorSha256||hash(await readFile(fileURLToPath(import.meta.url)))!==source.adapterSha256||hash(await readFile(new URL('./declaration-environment.mjs',import.meta.url)))!==source.environmentAdapterSha256)throw Error('Extractor code changed during extraction.');
     const snapshot={schemaVersion:1,kind:'mathlib-declaration-manifest',source,coverage,counts,shards};
     await writeJsonAtomic(output,snapshot);
     console.log(`Wrote ${counts.declarations} Mathlib declarations and ${counts.dependencies} dependencies (${coverage.length}/${graph.modules.length} modules).`);
@@ -216,12 +219,11 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1]
   for(let i=2;i<process.argv.length;i++){
     const arg=process.argv[i];
     if(arg==='--skip-build')options.skipBuild=true;
-    else if(arg==='--build-prepared')options.buildPrepared=true;
     else if(arg==='--multi-pass')options.multiPass=true;
     else if(arg.startsWith('--')){const key=keys[arg],value=process.argv[++i];if(!key||!value)throw Error(`Invalid option ${arg}`);if(key==='module')modules.push(value);else options[key]=key==='batchSize'?Number(value):value;}
     else positional.push(arg);
   }
-  if(positional.length>3)throw Error('Usage: extract-mathlib-declarations.mjs [checkout] [graph.json] [output.json] [--skip-build] [--multi-pass] [--module name] [--lean executable] [--lake executable] [--batch-size n]');
+  if(positional.length>3)throw Error('Usage: extract-mathlib-declarations.mjs [checkout] [graph.json] [output.json] [--source mathlib|physlib] [--skip-build] [--multi-pass] [--module name] [--lean executable] [--lake executable] [--batch-size n]');
   const [root,graphFile,output]=positional;
   await extractMathlibDeclarations({...options,root,graphFile,output,...(modules.length?{modules}:{} )});
 }

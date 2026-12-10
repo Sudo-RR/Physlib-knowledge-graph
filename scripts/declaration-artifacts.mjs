@@ -2,6 +2,7 @@ import { readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { validateDeclarations } from '../site/declarations.js';
+import { closureIdentity } from './declaration-environment.mjs';
 
 export const contract={id:'city-declaration-graph',version:1};
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -13,7 +14,10 @@ export function validateManifest(manifest) {
 }
 
 export async function* iterateDeclarationShards(file,{expectedRevision,expectedRepository,expectedToolchain,maxShardBytes=256*1024*1024}={}) {
+  if((await stat(file)).size>8*1024*1024)throw Error('Manifest exceeds byte limit.');
   const manifest=validateManifest(JSON.parse(await readFile(file,'utf8'))),source=manifest.source;
+  if(source.contract&&['repository','revision','toolchain'].some(k=>source.environment?.[k]!==source[k]))throw Error('Environment evidence does not match source provenance.');
+  if(source.contract&&(!source.environment||source.environmentId!==closureIdentity(source.environment)||source.environment.id!==source.environmentId))throw Error('Invalid environment closure identity.');
   for(const [name,expected] of [['revision',expectedRevision],['repository',expectedRepository],['toolchain',expectedToolchain]])if(expected&&source[name]!==expected)throw Error(`Declaration ${name} mismatch.`);
   const root=await realpath(path.dirname(path.resolve(file))),seenPaths=new Set(),covered=new Set(),expectedCoverage=new Map(manifest.coverage.map(c=>[c.module,c.status]));
   const graph={source,modules:manifest.coverage.map(c=>({id:c.module}))};let declarations=0,dependencies=0;
@@ -24,7 +28,7 @@ export async function* iterateDeclarationShards(file,{expectedRevision,expectedR
     const size=(await stat(target)).size;if(size>maxShardBytes||entry.bytes!==undefined&&entry.bytes!==size)throw Error('Shard size exceeds its bound or manifest.');
     const bytes=await readFile(target);if(createHash('sha256').update(bytes).digest('hex')!==entry.sha256)throw Error('Shard checksum mismatch.');
     const part=JSON.parse(bytes);
-    for(const field of ['repository','revision','toolchain','extractor','extractorSha256','adapterSha256','buildVerified','environmentId','contract'])if(!same(part.source?.[field],source[field]))throw Error(`Shard provenance mismatch: ${field}`);
+    for(const field of ['repository','revision','toolchain','extractor','extractorSha256','adapterSha256','environmentAdapterSha256','buildVerified','sourceId','environment','environmentId','dependencyMathlib','contract'])if(!same(part.source?.[field],source[field]))throw Error(`Shard provenance mismatch: ${field}`);
     const errors=validateDeclarations(part,graph);if(errors.length)throw Error(`Invalid declaration shard: ${errors.join('; ')}`);
     const owned=new Set();for(const c of part.coverage){if(covered.has(c.module)||expectedCoverage.get(c.module)!==c.status)throw Error('Shard coverage overlaps or disagrees.');covered.add(c.module);owned.add(c.module);}
     if(part.declarations.some(d=>!owned.has(d.module)))throw Error('Declaration belongs outside shard coverage.');

@@ -37,3 +37,7 @@ test('closure identity ignores lock ordering but distinguishes independent revis
   assert.notEqual(closureIdentity(base),closureIdentity({...base,revision:'b'}));
   assert.notEqual(closureIdentity(base),closureIdentity({...base,toolchain:'u'}));
 });
+
+test('Python packaging and corruption guards',{skip:!process.env.PYTHON_BIN},()=>{
+  execFileSync(process.env.PYTHON_BIN,['test/physrag_artifacts_test.py'],{stdio:'pipe'});
+});

@@ -54,6 +54,8 @@ def load_manifest(path: str | Path, *, revision: str | None = None) -> dict:
     if value.get("source", {}).get("contract") != CONTRACT:
         raise ArtifactError("Unsupported or missing graph contract")
     environment = value["source"].get("environment", {})
+    if any(environment.get(key) != value['source'].get(key) for key in ('repository', 'revision', 'toolchain')):
+        raise ArtifactError('Environment evidence does not match source provenance')
     closure = {key: environment.get(key) for key in ("repository", "revision", "toolchain")}
     closure["version"] = 1
     closure["dependencies"] = sorted([{key: dep[key] for key in ("name", "repository", "revision")} for dep in environment.get("dependencies", [])], key=lambda dep: dep["name"])
@@ -81,7 +83,7 @@ def iter_shards(path: str | Path, *, revision: str | None = None,
     seen_paths, covered = set(), set()
     declarations = dependencies = 0
     fields = ("repository", "revision", "toolchain", "extractor", "extractorSha256",
-              "adapterSha256", "buildVerified", "environmentId", "contract")
+              "adapterSha256", "environmentAdapterSha256", "buildVerified", "sourceId", "environment", "environmentId", "dependencyMathlib", "contract")
     for entry in manifest["shards"]:
         target = safe_path(path.parent, entry["path"])
         if target in seen_paths:
@@ -135,16 +137,19 @@ def open_bundle(path: str | Path) -> dict:
         raise ArtifactError("Unsupported graph bundle")
     if bundle.get("compatibility", {}).get("mode") not in ("independent", "dependency-compatible"):
         raise ArtifactError("Missing environment compatibility mode")
+    metadata_by_source = {}
     for source, library in bundle["libraries"].items():
         manifest = safe_path(path.parent, library["manifest"])
         if digest(manifest) != library["sha256"]:
             raise ArtifactError("Library manifest checksum mismatch")
         metadata = load_manifest(manifest, revision=library["revision"])["source"]
+        metadata_by_source[source] = metadata
         if metadata["sourceId"] != source or metadata["environmentId"] != library["environmentId"]:
             raise ArtifactError("Library environment mismatch")
     if bundle["compatibility"]["mode"] == "dependency-compatible":
         mathlib, physlib = (bundle["libraries"].get(key) for key in ("mathlib", "physlib"))
-        if not mathlib or not physlib or physlib.get("dependencyMathlib", {}).get("revision") != mathlib["revision"] or physlib.get("dependencyMathlib", {}).get("environmentId") != mathlib["environmentId"]:
+        dependency = metadata_by_source.get('physlib', {}).get('dependencyMathlib') or {}
+        if not mathlib or not physlib or dependency.get("revision") != mathlib["revision"] or dependency.get("environmentId") != mathlib["environmentId"] or metadata_by_source['physlib']['toolchain'] != metadata_by_source['mathlib']['toolchain']:
             raise ArtifactError("Falsely compatible library collection")
     return bundle
 

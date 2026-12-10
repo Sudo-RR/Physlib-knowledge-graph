@@ -11,6 +11,8 @@ def package(directory, destination):
     directory, destination = Path(directory), Path(destination)
     manifest = load_manifest(directory / 'declarations.json')
     source = manifest['source']
+    if directory.name != f'{source["sourceId"]}-{source["revision"]}':
+        raise ArtifactError('Library directory does not match source identity')
     if not source.get('buildVerified') or any(c['status'] != 'complete' for c in manifest['coverage']) or len(manifest['coverage']) != source['moduleInventoryModules']:
         raise ArtifactError('Publication requires a built, full-library extraction')
     start = time.monotonic()

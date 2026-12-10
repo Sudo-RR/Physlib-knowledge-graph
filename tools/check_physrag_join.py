@@ -1,5 +1,6 @@
 """Exact frozen-index joins. No changes to PhysRAG and no retrieval evaluation."""
 import argparse
+import hashlib
 from collections import Counter
 import json
 from pathlib import Path
@@ -11,6 +12,10 @@ def check(bundle_file, index_directory, config_file):
     index = json.loads((index_directory / 'manifest.json').read_text())
     if index.get('digest') != config['indexDigest'] or index.get('count') != config['indexDeclarations']:
         raise ArtifactError('This is not the frozen PhysRAG index; no join coverage was measured')
+    core = {key: value for key, value in index.items() if key not in ('digest', 'measurements')}
+    actual_digest = 'sha256:' + hashlib.sha256(json.dumps(core, sort_keys=True, separators=(',', ':'), ensure_ascii=False, allow_nan=False).encode()).hexdigest()
+    if actual_digest != config['indexDigest']:
+        raise ArtifactError('Frozen index manifest content does not match its digest')
     corpus = {row['source']: row['commit'] for row in index['corpus']}
     for source, expected in config['sources'].items():
         if corpus.get(source) != expected['revision']:

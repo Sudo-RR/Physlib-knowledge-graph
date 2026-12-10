@@ -37,6 +37,13 @@ jobs:
           PHYSLIB: ${{ inputs.physlib_revision }}
           VERSION: ${{ inputs.artifact_version || 'v1' }}
         run: python3 tools/resolve_graph_pins.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check offline contract and corruption guards
+        env:
+          PYTHON_BIN: python3
+        run: node --test test/declaration-artifacts.test.mjs
       - name: Enforce immutable publication
         env:
           GH_TOKEN: ${{ github.token }}
