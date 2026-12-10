@@ -64,4 +64,6 @@ Use separate art and integration branches/worktrees. Keep code change plus tests
 WASD camera-relative pan, left/right arrows rotate in 3D, up/down zoom; arrows pan in map. Left drag pans, right/Shift drag rotates, wheel/pinch zoom. M switches map/city, I sidebar, / search, F focus, Home overview, Esc clears. Map click enters oblique at source building. Sidebar overlays without shrinking the renderer; resize with grip or Enlarge. Legacy city-v2.html is redirect, C.4 historical. Public dusk/full geometry/highest practical resolution only.
 
 ## Evidence and security
+
+For independently pinned offline declaration artifacts, frozen/upstream workflows and exact-index join limitations, see [PhysRAG regeneration and handover](PHYSRAG-HANDOVER.md). Extraction uses isolated Linux workers and a separate narrow publisher; never import new upstream initializers with publisher credentials.
 Static site: no tokens or private data in published files. External data is untrusted, render text safely, pin source links and verify hashes. Preserve third-party asset license records. Document decisions and blockers in handover; actual run IDs and tested revisions beat claims. No unreviewed upstream writes or inferred approval.

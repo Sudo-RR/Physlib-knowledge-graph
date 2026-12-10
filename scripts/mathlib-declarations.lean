@@ -28,6 +28,22 @@ def declarationSignature (env : Environment) (name : Name) : IO (Option String) 
     return some (toString signature.fmt)
   catch _ => return none
 
+def constantKind : ConstantInfo → String
+  | .axiomInfo _ => "axiom"
+  | .defnInfo _ => "definition"
+  | .thmInfo _ => "theorem"
+  | .opaqueInfo _ => "opaque"
+  | .quotInfo _ => "quotient"
+  | .inductInfo _ => "inductive"
+  | .ctorInfo _ => "constructor"
+  | .recInfo _ => "recursor"
+
+def dependencyTargets (env : Environment) (modules : Array Name) (names : Array Name) : Json :=
+  toJson <| names.map fun name => Json.mkObj [
+    ("id", toJson name.toString),
+    ("module", toJson ((env.getModuleIdxFor? name).map fun i => modules[i.toNat]!.toString)),
+    ("resolved", toJson (env.find? name).isSome)]
+
 /-- Empty umbrella modules need coverage records but no imported environment. Inspect all serialized
 levels so private constants cannot be mistaken for an empty module. Regions live until process exit,
 bounded by the requested batch. -/
@@ -75,16 +91,30 @@ unsafe def main (args : List String) : IO UInt32 := do
     let signature ← declarationSignature env name
     let doc ← findDocString? env name
     let value := info.value? (allowOpaque := true)
+    let typeNames := info.type.getUsedConstants.qsort Name.lt
+    let valueNames := (value.map Expr.getUsedConstants |>.getD #[]).qsort Name.lt
+    let targetSet := (typeNames ++ valueNames).foldl (fun s n => s.insert n) ({} : NameSet)
     let bodyKind := match info with | .thmInfo _ => "proof" | _ => "unspecified"
+    let sourceRange := range.map fun r => Json.mkObj [
+      ("line", toJson r.range.pos.line), ("column", toJson r.range.pos.column),
+      ("endLine", toJson r.range.endPos.line), ("endColumn", toJson r.range.endPos.column)]
     output.putStrLn (Json.compress (Json.mkObj [
       ("record", toJson "declaration"), ("id", toJson name.toString),
       ("module", toJson moduleNames[idx.toNat]!.toString),
       ("kind", toJson (declarationKind env name info)),
+      ("upstreamKind", toJson (constantKind info)),
+      ("namespace", toJson name.getPrefix.toString),
+      ("userNamespace", toJson (privateToUserName name).getPrefix.toString),
+      ("private", toJson (isPrivateName name)),
       ("statement", toJson signature), ("docstring", toJson doc),
       ("line", toJson (range.map (·.range.pos.line))),
-      ("generated", toJson (range.isNone || name.isInternalDetail)),
-      ("statementDependencies", toJson (expressionConstants info.type)),
-      ("bodyDependencies", toJson (value.map expressionConstants |>.getD #[])),
+      ("sourceRange", toJson sourceRange),
+      ("generated", toJson (range.isNone || (privateToUserName name).isInternalDetail)),
+      ("generatedIndicatorMethod", toJson "exact-range-or-internal-user-name"),
+      ("valueAvailable", toJson value.isSome),
+      ("statementDependencies", toJson (typeNames.map Name.toString)),
+      ("bodyDependencies", toJson (valueNames.map Name.toString)),
+      ("referenceTargets", dependencyTargets env moduleNames (targetSet.toArray.qsort Name.lt)),
       ("bodyKind", toJson bodyKind)]))
     count := count + 1
     if count % 10000 == 0 then IO.eprintln s!"Exported {count}/{sorted.size} declarations"

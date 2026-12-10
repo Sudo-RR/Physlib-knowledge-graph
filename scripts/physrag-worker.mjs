@@ -1,0 +1,11 @@
+import { buildStandaloneMathlibGraph } from './extract-mathlib-library.mjs';
+import { buildGraph } from './extract.mjs';
+import { extractMathlibDeclarations } from './extract-mathlib-declarations.mjs';
+import { writeJsonAtomic } from './mathlib-city-files.mjs';
+import { mkdir } from 'node:fs/promises';
+const [source,root,out]=process.argv.slice(2);
+if(!['mathlib','physlib'].includes(source)||!root||!out)throw Error('Expected source, checkout and output directory');
+await mkdir(out,{recursive:true});
+const graph=source==='mathlib'?await buildStandaloneMathlibGraph(root):await buildGraph(root);
+await writeJsonAtomic(`${out}/modules.json`,graph);
+await extractMathlibDeclarations({sourceId:source,root,graphFile:`${out}/modules.json`,output:`${out}/declarations.json`,batchSize:16});

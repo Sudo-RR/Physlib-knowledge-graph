@@ -1,69 +1,109 @@
 name: Mathlib City backend
-
 on:
   workflow_dispatch:
     inputs:
+      profile:
+        description: Frozen evaluation, historical pins, or upstream heads
+        type: choice
+        options: [frozen, historical, upstream]
+        default: frozen
+      mathlib_revision:
+        description: Historical Mathlib full SHA
+        default: e97ceade1435e4c0bcdcc604f771a524fa375b94
       physlib_revision:
-        description: Physlib revision whose Mathlib pin should be indexed
-        required: true
-        default: 4e2182f2b6f0a54207a2fa62002c264217f875d6
-      runner:
-        description: Runner label with enough RAM for whole-library extraction (16 GB or more)
-        required: true
-        default: ubuntu-latest
-
+        description: Historical Physlib full SHA
+        default: 22985cd1281c320ebf6a3dc30a2032c5b55ae83d
+      artifact_version:
+        description: Immutable artifact version (never overwrites a release)
+        default: v1
+  schedule:
+    - cron: '17 4 * * 1'
 permissions:
   contents: read
-
 jobs:
-  backend:
-    runs-on: ${{ inputs.runner }}
-    timeout-minutes: 360
+  resolve:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.pins.outputs.matrix }}
+      tag: ${{ steps.pins.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
         with:
-          node-version: '24'
-      - name: Check out pinned source libraries
+          persist-credentials: false
+      - id: pins
         env:
-          PHYSLIB_REVISION: ${{ inputs.physlib_revision }}
-        run: |
-          git clone https://github.com/leanprover-community/physlib.git .physlib-source
-          git -C .physlib-source checkout --detach "$PHYSLIB_REVISION"
-          git clone https://github.com/leanprover-community/mathlib4.git .physlib-source/.lake/packages/mathlib
-          git -C .physlib-source/.lake/packages/mathlib checkout --detach "$(node scripts/mathlib-pin.mjs .physlib-source)"
-          node scripts/extract.mjs
-          node scripts/extract-mathlib.mjs
-      - name: Install the pinned Lean toolchain
-        run: |
-          curl --fail --location https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
-          sh /tmp/elan-init.sh -y --default-toolchain none
-          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-          "$HOME/.elan/bin/elan" toolchain install "$(cat .physlib-source/.lake/packages/mathlib/lean-toolchain)"
-      - name: Restore Mathlib artifacts
-        working-directory: .physlib-source/.lake/packages/mathlib
-        run: lake exe cache get
-      - name: Extract all declarations and generate the headless city
-        run: |
-          export ELAN_TOOLCHAIN="$(cat .physlib-source/.lake/packages/mathlib/lean-toolchain)"
-          node scripts/extract-mathlib-declarations.mjs
-          node --max-old-space-size=12288 scripts/audit-mathlib-city.mjs --physlib site/data/graph.json --bridge site/data/mathlib-bridge.json
-      - name: Verify backend parity
+          PROFILE: ${{ inputs.profile || 'upstream' }}
+          MATHLIB: ${{ inputs.mathlib_revision }}
+          PHYSLIB: ${{ inputs.physlib_revision }}
+          VERSION: ${{ inputs.artifact_version || 'v1' }}
+        run: python3 tools/resolve_graph_pins.py
+      - name: Enforce immutable publication
         env:
-          LEAN_BIN: lean
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.pins.outputs.tag }}
         run: |
-          export ELAN_TOOLCHAIN="$(cat .physlib-source/.lake/packages/mathlib/lean-toolchain)"
-          node --test test/mathlib-city.test.mjs test/mathlib-declarations.test.mjs test/mathlib-parity.test.mjs test/mathlib-extract.test.mjs
-      - name: Save backend data without deploying a frontend
-        uses: actions/upload-artifact@v4
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo 'Immutable release exists; use a new artifact version.' >&2
+            exit 1
+          fi
+  extract:
+    needs: resolve
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.resolve.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
         with:
-          name: mathlib-city-backend
-          path: |
-            site/data/mathlib.json
-            site/data/graph.json
-            site/data/mathlib-bridge.json
-            site/data/mathlib-city.json
-            site/data/mathlib-city.json.audit.json
-            site/data/mathlib-declarations.json
-            site/data/mathlib-declarations.json.shards/*.json
+          persist-credentials: false
+      - name: Build disposable worker image
+        run: docker build -f tools/graph-worker.Dockerfile -t city-worker .
+      - name: Prepare pinned sources and executable caches in isolation
+        env:
+          SOURCE: ${{ matrix.source }}
+          REVISION: ${{ matrix.revision }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/city-work"
+          sudo chown 1000:1000 "$RUNNER_TEMP/city-work"
+          docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges --memory 13g --cpus 4 --pids-limit 1024 --tmpfs /tmp:rw,size=2g -v "$PWD:/city:ro" -v "$RUNNER_TEMP/city-work:/work:rw" city-worker prepare "$SOURCE" "$REVISION"
+      - name: Build and extract with network disabled
+        env:
+          SOURCE: ${{ matrix.source }}
+          REVISION: ${{ matrix.revision }}
+        run: docker run --rm --read-only --network none --cap-drop ALL --security-opt no-new-privileges --memory 13g --cpus 4 --pids-limit 1024 --tmpfs /tmp:rw,size=2g -v "$PWD:/city:ro" -v "$RUNNER_TEMP/city-work:/work:rw" city-worker extract "$SOURCE" "$REVISION"
+      - name: Validate and package data only
+        env:
+          SOURCE: ${{ matrix.source }}
+          REVISION: ${{ matrix.revision }}
+        run: |
+          python3 tools/package_graph.py "$RUNNER_TEMP/city-work/out/$SOURCE-$REVISION" dist/graphs
+          docker image inspect city-worker --format '{{.Id}}' > dist/graphs/worker-image-${SOURCE}.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: city-graph-${{ matrix.source }}
+          path: dist/graphs/*
           if-no-files-found: error
+          retention-days: 30
+  publish:
+    needs: [resolve, extract]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: city-graph-*
+          merge-multiple: true
+          path: dist/graphs
+      - name: Assemble independently pinned collection
+        run: python3 tools/assemble_graph_bundle.py dist/graphs
+      - name: Publish immutable downloadable artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.resolve.outputs.tag }}
+          CITY_COMMIT: ${{ github.sha }}
+        run: gh release create "$TAG" dist/graphs/* --target "$CITY_COMMIT" --title "$TAG" --notes 'Independently pinned headless declaration graphs. Verify SHA256SUMS; see docs/PHYSRAG-HANDOVER.md. Frozen artifacts are retained and never replaced.' --latest=false

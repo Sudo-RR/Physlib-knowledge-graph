@@ -116,7 +116,11 @@ test('Lean extractor records real theorem proof references and generated constan
   assert.ok(theorem.statementDependencies.includes('Probe.value'));
   assert.ok(records.find(r=>r.id==='Probe.uses_base').bodyDependencies.includes('Probe.base'));
   assert.ok(theorem.line>0);assert.ok(theorem.statement.includes('Probe.value_eq'));
+  assert.equal(theorem.upstreamKind,'theorem');assert.equal(theorem.namespace,'Probe');
+  assert.equal(theorem.private,false);assert.ok(theorem.sourceRange.endLine>=theorem.sourceRange.line);
+  assert.ok(theorem.referenceTargets.some(t=>t.id==='Probe.value'&&t.module==='Mathlib.Probe'&&t.resolved));
   assert.equal(records.find(r=>r.id==='Probe.value').docstring.trim(),'A value.');
   assert.ok(records.some(r=>r.module==='Mathlib.Private'&&r.id?.includes('secret')));
+  assert.ok(records.some(r=>r.module==='Mathlib.Private'&&r.id?.includes('secret')&&r.private));
   assert.equal(records.filter(r=>r.module==='Mathlib.Empty').length,1);
 });

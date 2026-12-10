@@ -8,6 +8,8 @@ Execution tracker: [Integration epic #65](https://github.com/Sudo-RR/Physlib-kno
 The [queryable mathematical knowledge-base specification](KNOWLEDGE-BASE.md) defines the next integration sequence. One canonical typed, revision-aware data model, SQLite-first ingestion, deterministic query/analytics, Macro/Meso/Micro city interfaces, claim reconciliation and subsequent initiatives/agents. K0 #85, K1 #86, K2 #78, K3 #87, K4 #88, K5 #89, K6 #71–74 and K7 #76 (see [mapped backlog](BACKLOG.md)). Existing I1–I4 requirements remain; K6/K7 consolidate rather than replace them. Start K0 and freshness/evidence work now; I1a schema may proceed alongside K0. Keep the approved art architecture unchanged.
 
 ## Delivered foundation (I0)
+
+The separately requested [PhysRAG readiness export](PHYSRAG-HANDOVER.md) is a headless offline artifact contract, not a change to I0 visuals or delivery of K0–K7. Independently selected evaluation revisions must not be presented as one compatible Lean environment.
 Verified review release 2c12d5d (see Handover): source-linked city, module-import graph, lexical command inventory, exact qualified elaborated graph and declaration travel, native signatures/ranges/direct references, Mathlib station/source links, contributor paths, activity/review evidence, research lookup/history and API-map planning overlay. See [handover](HANDOVER.md) for exact snapshot and CI evidence. Retain these features and provenance guarantees.
 
 ## I1 — Formalisation initiative schema and construction sites (K6)

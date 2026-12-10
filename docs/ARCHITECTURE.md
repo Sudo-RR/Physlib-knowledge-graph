@@ -25,6 +25,8 @@ An optional, independent headless Mathlib backend is available through `scripts/
 
 ## Locate the code
 
+The separately authorized [PhysRAG offline export](PHYSRAG-HANDOVER.md) reuses the native declaration exporter with independent revision/environment identities, checksummed bounded shards, standard-library readers and isolated release workers. It adds no UI or canonical database.
+
 | Responsibility | Entry point(s) |
 |---|---|
 | CI, production build and publication | [deploy.yml](../.github/workflows/deploy.yml), [preview checks](../.github/workflows/city-v2-ci.yml) |

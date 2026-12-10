@@ -8,6 +8,8 @@ Make formalised mathematics queryable as structured data, with PhysLib City one 
 
 ## Architecture and technical defaults
 
+The separately requested [PhysRAG readiness artifacts](PHYSRAG-HANDOVER.md) extend that headless companion with exact environment identities and offline consumption. They do not mark the canonical database or query acceptance criteria below delivered.
+
 The separately authorised [headless Mathlib City backend](mathlib-backend-parity.md) is an opt-in complete kernel inventory and read-only in-memory query companion. It neither changes the approved Physlib interface nor marks K0–K7 delivered. Its complete coverage claim concerns kernel constants in the pinned Mathlib modules; dependency records remain direct expression references, not certification or semantic-use completeness. SQLite ingestion, canonical cross-artifact evidence contracts and the acceptance criteria below remain separate planned work.
 
 Pinned PhysLib / PhyslibAlpha / QuantumInfo, exact referenced Mathlib endpoints, Lean environment and API maps → existing extraction artifacts → validated canonical normalisation → SQLite knowledge database → typed deterministic query/analytics layer → static versioned manifests and bounded shards → existing city and future agent clients.

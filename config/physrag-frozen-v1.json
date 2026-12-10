@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "physrag-frozen-v1",
+  "immutable": true,
+  "physragCommit": "b65c24b0d139141007e3024bff1feb500ac64887",
+  "indexDigest": "sha256:779ff9e4ce93e7b69ac60d815927a16c05bc1404916b8398179eefb6df6195c8",
+  "indexDeclarations": 278391,
+  "sources": {
+    "mathlib": {"repository": "https://github.com/leanprover-community/mathlib4", "revision": "e97ceade1435e4c0bcdcc604f771a524fa375b94"},
+    "physlib": {"repository": "https://github.com/leanprover-community/physlib", "revision": "22985cd1281c320ebf6a3dc30a2032c5b55ae83d"}
+  },
+  "compatibility": "independent; not a combined Lean environment"
+}

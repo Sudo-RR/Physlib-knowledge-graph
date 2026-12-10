@@ -19,6 +19,8 @@ export async function packageMathlibCity(destination,dataDirectory=path.join(wor
   for(const [directory,names] of Object.entries(files))for(const name of names)await cp(path.join(workspace,directory,name),path.join(destination,directory,name));
   await cp(path.join(workspace,'scripts','audit-mathlib-city.mjs'),path.join(destination,'scripts','audit-mathlib-city.mjs'));
   await cp(path.join(workspace,'scripts','extract-mathlib-library.mjs'),path.join(destination,'scripts','extract-mathlib-library.mjs'));
+  await cp(path.join(workspace,'scripts','declaration-environment.mjs'),path.join(destination,'scripts','declaration-environment.mjs'));
+  await cp(path.join(workspace,'scripts','declaration-artifacts.mjs'),path.join(destination,'scripts','declaration-artifacts.mjs'));
   await cp(path.join(dataDirectory,'mathlib.json'),path.join(destination,'site','data','mathlib.json'));
   await copyDeclarationSnapshot(declarationInput,path.join(destination,'site','data','mathlib-declarations.json'));
   for(const name of ['graph.json','mathlib-bridge.json','city-declarations.json']){

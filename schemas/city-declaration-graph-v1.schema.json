@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Sudo-RR/Physlib-knowledge-graph/schemas/city-declaration-graph-v1.schema.json",
+  "title": "City declaration graph contract v1: manifest or shard",
+  "type": "object",
+  "required": ["schemaVersion", "source", "coverage"],
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "source": {"type": "object", "required": ["sourceId", "repository", "revision", "toolchain", "environment", "environmentId", "extractor", "extractorSha256", "adapterSha256", "buildVerified", "contract"], "properties": {
+      "sourceId": {"enum": ["mathlib", "physlib"]}, "revision": {"$ref": "#/$defs/revision"},
+      "environmentId": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
+      "buildVerified": {"type": "boolean"}, "contract": {"const": {"id": "city-declaration-graph", "version": 1}}
+    }},
+    "coverage": {"type": "array", "items": {"type": "object", "required": ["module", "status"], "properties": {"module": {"type": "string"}, "status": {"enum": ["complete", "partial"]}}}},
+    "declarations": {"type": "array", "items": {"$ref": "#/$defs/declaration"}},
+    "dependencies": {"type": "array", "items": {"$ref": "#/$defs/dependency"}},
+    "shards": {"type": "array", "items": {"type": "object", "required": ["path", "sha256", "bytes", "declarations", "dependencies"], "properties": {"path": {"type": "string"}, "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}, "bytes": {"type": "integer", "minimum": 0}}}}
+  },
+  "oneOf": [
+    {"required": ["kind", "counts", "shards"], "properties": {"kind": {"const": "mathlib-declaration-manifest"}}},
+    {"required": ["declarations", "dependencies"]}
+  ],
+  "$defs": {
+    "revision": {"type": "string", "pattern": "^[a-f0-9]{40}$"},
+    "declaration": {"type": "object", "required": ["id", "module", "kind", "upstreamKind", "statement", "docstring", "namespace", "path", "directory", "private", "generated", "generatedIndicatorMethod", "sourceRange", "valueAvailable"], "properties": {
+      "id": {"type": "string", "minLength": 1}, "module": {"type": "string"},
+      "upstreamKind": {"enum": ["axiom", "definition", "theorem", "opaque", "quotient", "inductive", "constructor", "recursor"]},
+      "statement": {"type": ["string", "null"]}, "docstring": {"type": ["string", "null"]}, "namespace": {"type": "string"}, "private": {"type": "boolean"}, "generated": {"type": "boolean"},
+      "sourceRange": {"oneOf": [{"type": "null"}, {"type": "object", "required": ["line", "column", "endLine", "endColumn"], "properties": {"line": {"type": "integer", "minimum": 1}, "column": {"type": "integer", "minimum": 0}, "endLine": {"type": "integer", "minimum": 1}, "endColumn": {"type": "integer", "minimum": 0}}}]}
+    }},
+    "dependency": {"type": "object", "required": ["from", "to", "kind", "referenceKind", "targetScope", "targetResolved", "targetModule", "targetSource", "targetRevision", "targetEnvironmentId"], "properties": {
+      "from": {"type": "string"}, "to": {"type": "string"}, "kind": {"enum": ["statement", "proof", "unspecified"]},
+      "referenceKind": {"enum": ["type", "proof", "value"]}, "targetScope": {"enum": ["internal", "external", "unresolved"]}, "targetResolved": {"type": "boolean"},
+      "targetModule": {"type": ["string", "null"]}, "targetSource": {"enum": ["mathlib", "physlib", null]}, "targetRevision": {"oneOf": [{"$ref": "#/$defs/revision"}, {"type": "null"}]}, "targetEnvironmentId": {"type": ["string", "null"]}
+    }}
+  }
+}
