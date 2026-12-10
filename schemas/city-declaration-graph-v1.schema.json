@@ -8,22 +8,37 @@
     "schemaVersion": {"const": 1},
     "source": {"type": "object", "required": ["sourceId", "repository", "revision", "toolchain", "environment", "environmentId", "extractor", "extractorSha256", "adapterSha256", "buildVerified", "contract"], "properties": {
       "sourceId": {"enum": ["mathlib", "physlib"]}, "revision": {"$ref": "#/$defs/revision"},
+      "repository": {"type": "string", "format": "uri"}, "toolchain": {"type": "string"},
+      "environment": {"$ref": "#/$defs/environment"},
+      "extractor": {"type": "object", "required": ["name", "version"], "properties": {"name": {"type": "string"}, "version": {"type": "string"}}},
+      "extractorSha256": {"$ref": "#/$defs/sha256"}, "adapterSha256": {"$ref": "#/$defs/sha256"},
+      "environmentAdapterSha256": {"$ref": "#/$defs/sha256"},
       "environmentId": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
       "buildVerified": {"type": "boolean"}, "contract": {"const": {"id": "city-declaration-graph", "version": 1}}
     }},
     "coverage": {"type": "array", "items": {"type": "object", "required": ["module", "status"], "properties": {"module": {"type": "string"}, "status": {"enum": ["complete", "partial"]}}}},
     "declarations": {"type": "array", "items": {"$ref": "#/$defs/declaration"}},
     "dependencies": {"type": "array", "items": {"$ref": "#/$defs/dependency"}},
-    "shards": {"type": "array", "items": {"type": "object", "required": ["path", "sha256", "bytes", "declarations", "dependencies"], "properties": {"path": {"type": "string"}, "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}, "bytes": {"type": "integer", "minimum": 0}}}}
+    "counts": {"type": "object", "required": ["declarations", "dependencies"], "properties": {"declarations": {"type": "integer", "minimum": 0}, "dependencies": {"type": "integer", "minimum": 0}}},
+    "shards": {"type": "array", "items": {"type": "object", "required": ["path", "sha256", "bytes", "declarations", "dependencies"], "properties": {"path": {"type": "string"}, "sha256": {"$ref": "#/$defs/sha256"}, "bytes": {"type": "integer", "minimum": 0}, "declarations": {"type": "integer", "minimum": 0}, "dependencies": {"type": "integer", "minimum": 0}, "modules": {"type": "array", "items": {"type": "string"}}}}}
   },
   "oneOf": [
     {"required": ["kind", "counts", "shards"], "properties": {"kind": {"const": "mathlib-declaration-manifest"}}},
     {"required": ["declarations", "dependencies"]}
   ],
   "$defs": {
+    "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
     "revision": {"type": "string", "pattern": "^[a-f0-9]{40}$"},
+    "environment": {"type": "object", "required": ["repository", "revision", "toolchain", "dependencies", "id", "lakeManifestSha256"], "properties": {
+      "repository": {"type": "string", "format": "uri"}, "revision": {"$ref": "#/$defs/revision"}, "toolchain": {"type": "string"},
+      "id": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"}, "lakeManifestSha256": {"$ref": "#/$defs/sha256"},
+      "dependencies": {"type": "array", "items": {"type": "object", "required": ["name", "repository", "revision"], "properties": {"name": {"type": "string"}, "repository": {"type": "string", "format": "uri"}, "revision": {"$ref": "#/$defs/revision"}, "inherited": {"type": "boolean"}}}}
+    }},
     "declaration": {"type": "object", "required": ["id", "module", "kind", "upstreamKind", "statement", "docstring", "namespace", "path", "directory", "private", "generated", "generatedIndicatorMethod", "sourceRange", "valueAvailable"], "properties": {
       "id": {"type": "string", "minLength": 1}, "module": {"type": "string"},
+      "kind": {"enum": ["definition", "theorem", "lemma", "structure", "class", "instance", "other"]},
+      "path": {"type": "string"}, "directory": {"type": "string"}, "userNamespace": {"type": "string"}, "valueAvailable": {"type": "boolean"},
+      "generatedIndicatorMethod": {"const": "exact-range-or-internal-user-name"},
       "upstreamKind": {"enum": ["axiom", "definition", "theorem", "opaque", "quotient", "inductive", "constructor", "recursor"]},
       "statement": {"type": ["string", "null"]}, "docstring": {"type": ["string", "null"]}, "namespace": {"type": "string"}, "private": {"type": "boolean"}, "generated": {"type": "boolean"},
       "sourceRange": {"oneOf": [{"type": "null"}, {"type": "object", "required": ["line", "column", "endLine", "endColumn"], "properties": {"line": {"type": "integer", "minimum": 1}, "column": {"type": "integer", "minimum": 0}, "endLine": {"type": "integer", "minimum": 1}, "endColumn": {"type": "integer", "minimum": 0}}}]}

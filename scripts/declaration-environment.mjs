@@ -20,7 +20,7 @@ export async function declarationEnvironment(root,repository,{verifyCheckouts=fa
   const lock=JSON.parse(bytes),toolchain=(await readFile(path.join(root,'lean-toolchain'),'utf8')).trim(),revision=git(root,'rev-parse','HEAD');
   if(!Array.isArray(lock.packages))throw Error('A pinned Lake package manifest is required.');
   const dependencies=lock.packages.map(p=>{
-    if(!p||typeof p.name!=='string'||!/^[\w.-]+$/.test(p.name)||!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+(?:\.git)?\/?$/.test(p.url??'')||!/^[a-f0-9]{40}$/.test(p.rev??''))throw Error('Unsupported or unpinned dependency lock.');
+    if(!p||typeof p.name!=='string'||!/^[\w][\w.-]*$/.test(p.name)||!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+(?:\.git)?\/?$/.test(p.url??'')||!/^[a-f0-9]{40}$/.test(p.rev??''))throw Error('Unsupported or unpinned dependency lock.');
     return {name:p.name,repository:canonicalRepository(p.url),revision:p.rev,inherited:!!p.inherited};
   }).sort((a,b)=>a.name.localeCompare(b.name));
   const packagesDirectory=path.resolve(root,lock.packagesDir??'.lake/packages');
@@ -42,9 +42,11 @@ export async function extractionContext(root,graph,sourceId,{verifyCheckouts=fal
   const mathlib=environment.dependencies.find(d=>d.name==='mathlib');
   let mathlibEnvironment=null;
   if(mathlib){
+    if(mathlib.repository!==sourceRepositories.mathlib)throw Error('The Mathlib dependency must be the official repository.');
     try{mathlibEnvironment=await declarationEnvironment(path.join(environment.packagesDirectory,'mathlib'),mathlib.repository);}
     catch(error){if(verifyCheckouts)throw error;}
     if(mathlibEnvironment&&mathlibEnvironment.revision!==mathlib.revision)throw Error('Mathlib dependency environment mismatch.');
+    if(mathlibEnvironment&&mathlibEnvironment.toolchain!==environment.toolchain)throw Error('Physlib and its dependency Mathlib toolchains differ.');
     if(verifyCheckouts&&mathlibEnvironment)for(const dep of mathlibEnvironment.dependencies){
       const actual=environment.dependencies.find(d=>d.name===dep.name);
       if(!actual||actual.revision!==dep.revision||actual.repository!==dep.repository)throw Error(`Physlib overrides a Mathlib dependency: ${dep.name}`);

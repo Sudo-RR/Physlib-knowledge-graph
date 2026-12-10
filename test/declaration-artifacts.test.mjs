@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { closureIdentity } from '../scripts/declaration-environment.mjs';
+import { closureIdentity,extractionContext,sourceRepositories } from '../scripts/declaration-environment.mjs';
 import { iterateDeclarationShards } from '../scripts/declaration-artifacts.mjs';
 const hash=value=>createHash('sha256').update(value).digest('hex');
 
@@ -40,4 +40,25 @@ test('closure identity ignores lock ordering but distinguishes independent revis
 
 test('Python packaging and corruption guards',{skip:!process.env.PYTHON_BIN},()=>{
   execFileSync(process.env.PYTHON_BIN,['test/physrag_artifacts_test.py'],{stdio:'pipe'});
+});
+
+test('Physlib references retain their locked Mathlib environment and reject mismatched toolchains',async t=>{
+  const root=await mkdtemp(path.join(tmpdir(),'city-environment-'));t.after(()=>rm(root,{recursive:true,force:true}));
+  const mathlib=path.join(root,'.lake','packages','mathlib');await mkdir(mathlib,{recursive:true});
+  const git=(directory,...args)=>execFileSync('git',['-C',directory,...args],{encoding:'utf8',stdio:'pipe'}).trim();
+  const commit=directory=>{git(directory,'add','.');git(directory,'-c','user.name=Test','-c','user.email=test@example.invalid','commit','-qm','fixture');return git(directory,'rev-parse','HEAD');};
+  const toolchain='leanprover/lean4:v4.36.0';
+  await writeFile(path.join(mathlib,'lean-toolchain'),toolchain);await writeFile(path.join(mathlib,'lake-manifest.json'),'{"packages":[]}');
+  git(mathlib,'init','-q');let mathlibRevision=commit(mathlib);
+  const writeLock=()=>writeFile(path.join(root,'lake-manifest.json'),JSON.stringify({packages:[{name:'mathlib',url:sourceRepositories.mathlib,rev:mathlibRevision}]}));
+  await writeFile(path.join(root,'.gitignore'),'.lake/\n');await writeFile(path.join(root,'lean-toolchain'),toolchain);await writeLock();
+  git(root,'init','-q');const revision=commit(root),graph={source:{repository:sourceRepositories.physlib,revision,toolchain},modules:[{id:'Physlib.Probe'}]};
+  const context=await extractionContext(root,graph,'physlib',{verifyCheckouts:true});
+  const external=context.target({resolved:true,module:'Mathlib.Probe'});
+  assert.equal(external.targetRevision,mathlibRevision);assert.equal(external.targetEnvironmentId,context.dependencyMathlib.environmentId);assert.equal(external.targetScope,'external');
+  assert.notEqual(external.targetEnvironmentId,context.environment.id);
+  assert.equal(context.target({resolved:true,module:'Physlib.Probe'}).targetScope,'internal');
+  assert.equal(context.target({resolved:false,module:null}).targetScope,'unresolved');
+  await writeFile(path.join(mathlib,'lean-toolchain'),'leanprover/lean4:v4.37.0-rc2');mathlibRevision=commit(mathlib);await writeLock();graph.source.revision=commit(root);
+  await assert.rejects(extractionContext(root,graph,'physlib'),/toolchains differ/);
 });
