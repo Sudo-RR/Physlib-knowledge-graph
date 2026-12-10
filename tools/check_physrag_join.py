@@ -8,8 +8,8 @@ from physrag_artifacts import ArtifactError, digest, iter_shards, open_bundle, s
 
 def check(bundle_file, index_directory, config_file):
     bundle_file, index_directory = Path(bundle_file), Path(index_directory)
-    config = json.loads(Path(config_file).read_text())
-    index = json.loads((index_directory / 'manifest.json').read_text())
+    config = json.loads(Path(config_file).read_text(encoding='utf-8'))
+    index = json.loads((index_directory / 'manifest.json').read_text(encoding='utf-8'))
     if index.get('digest') != config['indexDigest'] or index.get('count') != config['indexDeclarations']:
         raise ArtifactError('This is not the frozen PhysRAG index; no join coverage was measured')
     core = {key: value for key, value in index.items() if key not in ('digest', 'measurements')}
@@ -25,7 +25,7 @@ def check(bundle_file, index_directory, config_file):
     expected = expected.get('sha256') if isinstance(expected, dict) else expected
     if digest(records) != expected.removeprefix('sha256:'):
         raise ArtifactError('Frozen records checksum mismatch')
-    rows = json.loads(records.read_text())['rows']
+    rows = json.loads(records.read_text(encoding='utf-8'))['rows']
     if len(rows) != config['indexDeclarations']:
         raise ArtifactError('Frozen row count mismatch')
     bundle = open_bundle(bundle_file)

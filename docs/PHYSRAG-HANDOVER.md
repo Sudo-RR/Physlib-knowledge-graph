@@ -19,7 +19,39 @@ Environment IDs are SHA-256 over UTF-8 canonical JSON: recursively sorted object
 
 The `Mathlib City backend` workflow publishes immutable [GitHub Releases](https://github.com/Sudo-RR/Physlib-knowledge-graph/releases). Frozen tags are `city-frozen-v1-m<FULL_MATHLIB_SHA>-p<FULL_PHYSLIB_SHA>`. Each release contains two tar.gz libraries, per-archive checksums, receipts, `bundle.json`, worker image IDs and `SHA256SUMS`. No `--clobber`, mutable latest asset or frozen-release cleanup is used. Routine weekly head snapshots use `city-upstream-*`; historical runs use `city-historical-*`. Change artifact version to publish a corrected export without replacing history.
 
-Production extraction/publication is being validated. Do not treat the frozen artifact as available until the release and receipts exist. Measured counts, reference scopes, kind breakdown, extraction time, peak RSS and compressed/uncompressed bytes are emitted in the receipts and metrics, never estimated from a different revision. This file will record the actual run result.
+Published and download-verified on 10 December 2026: [frozen v1 release](https://github.com/Sudo-RR/Physlib-knowledge-graph/releases/tag/city-frozen-v1-me97ceade1435e4c0bcdcc604f771a524fa375b94-p22985cd1281c320ebf6a3dc30a2032c5b55ae83d). Download both library archives, `bundle.json` and `SHA256SUMS` there. Each library includes its upstream license, schema and Python reader. All published checksum entries were verified after download; the Mathlib archive came from the matching Actions artifact and matched the release checksum exactly. No frozen-index join coverage is claimed; see the separate blocker below.
+
+## Measured frozen extraction
+
+[Run 48611496467](https://github.com/Sudo-RR/Physlib-knowledge-graph/actions/runs/48611496467) uses City commit `2b28ca2437f8d7aae920301932479a55cb9d5a09`. Both library builds, full extraction, offline validation, packaging, upload and the separate release publisher succeeded. Mathlib job: 17m7s; Physlib job: 1h3m47s; publisher: 59s. The earlier verified Mathlib `56a005855ea17e0b0958f73ec801ae140b0a1679` snapshot and its running backend were preserved.
+
+| Measurement | Mathlib | Physlib |
+| --- | ---: | ---: |
+| Complete modules | 8,755 / 8,755 | 1,707 / 1,707 |
+| Kernel declarations | 602,424 | 62,484 |
+| Direct references | 26,505,211 | 5,195,882 |
+| Internal references | 19,431,733 | 650,467 |
+| External references | 7,073,478 | 4,545,415 |
+| Unresolved references | 0 | 0 |
+| Offline build, scan, export and adaptation wall seconds | 748.725118324 | 3671.364377122 |
+| Largest child peak RSS, bytes | 12,165,103,616 | 8,704,798,720 |
+| Container memory peak, bytes (includes file cache) | 13,958,643,712 | 10,523,504,640 |
+| Compressed archive bytes | 239,060,776 | 53,486,929 |
+| Uncompressed data-file bytes | 10,330,869,112 | 2,070,793,493 |
+
+Mathlib kernel kinds: 120,407 definitions; 467,811 theorems; 4,204 inductives; 5,248 constructors; 4,210 recursors; 544 opaques; no axioms or quotient constants owned by these modules. Type references: 7,948,300 internal / 2,104,936 external. Proof references: 10,099,647 internal / 4,099,231 external. Other value references: 1,383,786 internal / 869,311 external. All three unresolved categories are zero.
+
+Mathlib metadata: 92,330 private; 263,619 generated indicators; 351,445 exact source ranges; 602,344 available signatures (80 unavailable); 96,212 nonempty docstrings. These are kernel-constant counts, not lexical source-command counts or proof-review claims. Full byte-precise receipts accompany the artifacts.
+
+Physlib kernel kinds: 12,781 definitions; 48,499 theorems; 371 inductives; 443 constructors; 371 recursors; 15 opaques; 4 axioms; no owned quotient constants. Type references: 266,831 internal / 1,554,476 external. Proof references: 315,458 internal / 2,708,632 external. Other value references: 68,178 internal / 282,307 external. All three unresolved categories are zero. Metadata: 11,351 private; 30,787 generated indicators; 32,124 exact source ranges; all 62,484 signatures available; 18,998 nonempty docstrings. This is not an axiom-free or reviewed-proof claim.
+
+Archive SHA-256: Mathlib `c186d343039d1366d6eaecc8d88ca0a8b4e84835c911463817ef5c8d03d5cc5a`; Physlib `9f110eec8bae2d18e314326b1aee54c13522d2912108a5655384e9c1d2eacaad`. The receipts include manifest hashes, exact environment identities, source lock hashes and the resource-measurement methods.
+
+Downloaded archive smoke checks used each archive's bundled Python reader, verified the first shard (Mathlib: 1,023 declarations / 38,105 references; Physlib: 684 / 46,145), and queried exact private names with matching owner paths, available signatures and separate type/proof references. Mathlib query: `_private.Mathlib.Algebra.AddConstMap.Basic.0.AddConstMapClass.map_add_nat'._simp_1_1` (29 outgoing references). Physlib query: `_private.Physlib.ClassicalFieldTheory.GaugeTheory.LocalGaugeData.Basic.0.LocalGaugeData.iteratedDeriv_bracket._abel_1_1` (97). This was a local sample smoke; full-library counts/checksums/coverage and shard consistency were validated in CI before publication.
+
+Code validation: full 201-test repository suite with Lean 4.36 and localhost API checks; subsequent focused offline/environment/package checks, including six Python corruption/publication tests; real exporter fixtures on Lean 4.35 and 4.36; native full extraction on 4.37.0-rc2 and 4.36; asset validation and all three frontend builds; all eight Chromium smoke phases against the existing `4e2182f2b6f0a54207a2fa62002c264217f875d6` fixture. Fixture visual metrics are not production measurements. No frontend source or Physlib deployment workflow changed.
+
+The first run `48607139720` completed the same Mathlib declaration/reference inventory and offline validation, then failed while writing metrics because container UID 1000 differed from the runner UID. The corrected run transfers ownership of only the dedicated output subtree before packaging. The superseded run was cancelled; it produced no release. No extraction limits or integrity checks were relaxed.
 
 ## Offline consumption
 

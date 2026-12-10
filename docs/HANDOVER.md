@@ -4,6 +4,8 @@ This is the review baseline for the independent PhysLib City prototype. Visual i
 
 ## Verified review release
 
+Separately confirmed on 10 December 2026: the [PhysRAG headless artifact handover](PHYSRAG-HANDOVER.md) records the published, checksummed frozen Mathlib/Physlib declaration graphs, successful isolated run `48611496467`, measured coverage/resources, offline readers and exact-index join blocker. It preserves the earlier verified Mathlib snapshot and changes no Physlib visual source or deployment workflow. The frozen libraries are independently pinned and are not one compatible Lean environment. The visual review baseline below remains a dated record.
+
 | Field | Verified value |
 |---|---|
 | Application revision | [2c12d5d](https://github.com/Sudo-RR/Physlib-knowledge-graph/commit/2c12d5d21022a09fe9ff50e85195958e8adea569) |

@@ -25,7 +25,7 @@ def package(directory, destination):
         for row in shard['dependencies']:
             edges[f'{row["referenceKind"]}:{row["targetScope"]}'] += 1
     module_file = directory / 'modules.json'
-    modules = json.loads(module_file.read_text())
+    modules = json.loads(module_file.read_text(encoding='utf-8'))
     if any(modules['source'][key] != source[key] for key in ('repository', 'revision', 'toolchain')) or {m['id'] for m in modules['modules']} != {c['module'] for c in manifest['coverage']}:
         raise ArtifactError('Module graph and declaration inventory disagree')
     metrics = {'modules': len(manifest['coverage']), **manifest['counts'], 'declarationKinds': dict(kinds),
