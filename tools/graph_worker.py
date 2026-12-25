@@ -10,7 +10,8 @@ import subprocess
 import sys
 import time
 
-REPOSITORIES = {'mathlib': 'https://github.com/leanprover-community/mathlib4', 'physlib': 'https://github.com/leanprover-community/physlib'}
+REPOSITORIES = {'mathlib': 'https://github.com/leanprover-community/mathlib4', 'physlib': 'https://github.com/leanprover-community/physlib',
+                'frontier': 'https://frontier.physlib.io/PhyslibFrontier'}
 ROOT = Path('/work/source')
 
 def run(*args, cwd=ROOT):

@@ -7,7 +7,7 @@ export function validateGraph(g) {
   const errors = [];
   if (!g || typeof g !== 'object' || Array.isArray(g)) return ['Snapshot must be an object.'];
   if (g.schemaVersion !== 1) errors.push('Unsupported schema version.');
-  if (!g.source || !/^https:\/\/github\.com\//.test(g.source.repository || '') || !/^[0-9a-f]{40}$/.test(g.source.revision || '') || !Number.isFinite(Date.parse(g.source.generatedAt || '')) || !g.source.toolchain || !g.source.extractor?.name || !g.source.extractor?.version) errors.push('Missing or invalid source metadata.');
+  if (!g.source || !/^https:\/\/(?:github\.com|frontier\.physlib\.io)\//.test(g.source.repository || '') || !/^[0-9a-f]{40}$/.test(g.source.revision || '') || !Number.isFinite(Date.parse(g.source.generatedAt || '')) || !g.source.toolchain || !g.source.extractor?.name || !g.source.extractor?.version) errors.push('Missing or invalid source metadata.');
   for (const key of ['modules', 'maps', 'unresolvedLocalImports', 'externalImports', 'unresolvedMapReferences']) if (!Array.isArray(g[key])) errors.push(`${key} must be an array.`);
   if (errors.length) return errors;
   const ids = new Set(), paths = new Set();

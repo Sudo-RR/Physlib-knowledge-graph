@@ -7,7 +7,7 @@
   "properties": {
     "schemaVersion": {"const": 1},
     "source": {"type": "object", "required": ["sourceId", "repository", "revision", "toolchain", "environment", "environmentId", "extractor", "extractorSha256", "adapterSha256", "buildVerified", "contract"], "properties": {
-      "sourceId": {"enum": ["mathlib", "physlib"]}, "revision": {"$ref": "#/$defs/revision"},
+      "sourceId": {"enum": ["mathlib", "physlib", "frontier"]}, "revision": {"$ref": "#/$defs/revision"},
       "repository": {"type": "string", "format": "uri"}, "toolchain": {"type": "string"},
       "environment": {"$ref": "#/$defs/environment"},
       "extractor": {"type": "object", "required": ["name", "version"], "properties": {"name": {"type": "string"}, "version": {"type": "string"}}},
@@ -46,7 +46,7 @@
     "dependency": {"type": "object", "required": ["from", "to", "kind", "referenceKind", "targetScope", "targetResolved", "targetModule", "targetSource", "targetRevision", "targetEnvironmentId"], "properties": {
       "from": {"type": "string"}, "to": {"type": "string"}, "kind": {"enum": ["statement", "proof", "unspecified"]},
       "referenceKind": {"enum": ["type", "proof", "value"]}, "targetScope": {"enum": ["internal", "external", "unresolved"]}, "targetResolved": {"type": "boolean"},
-      "targetModule": {"type": ["string", "null"]}, "targetSource": {"enum": ["mathlib", "physlib", null]}, "targetRevision": {"oneOf": [{"$ref": "#/$defs/revision"}, {"type": "null"}]}, "targetEnvironmentId": {"type": ["string", "null"]}
+      "targetModule": {"type": ["string", "null"]}, "targetSource": {"enum": ["mathlib", "physlib", "frontier", null]}, "targetRevision": {"oneOf": [{"$ref": "#/$defs/revision"}, {"type": "null"}]}, "targetEnvironmentId": {"type": ["string", "null"]}
     }}
   }
 }

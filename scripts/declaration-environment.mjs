@@ -3,7 +3,9 @@ import { readFile, access } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 
-export const sourceRepositories={mathlib:'https://github.com/leanprover-community/mathlib4',physlib:'https://github.com/leanprover-community/physlib'};
+export const sourceRepositories={mathlib:'https://github.com/leanprover-community/mathlib4',physlib:'https://github.com/leanprover-community/physlib',frontier:'https://frontier.physlib.io/PhyslibFrontier'};
+// Frontier imports Physlib; its links must name that Physlib environment, not an unknown owner.
+const physlibModule=/^(?:Physlib|PhyslibAlpha|QuantumInfo)(?:\.|$)/;
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const git=(root,...args)=>execFileSync('git',['-C',root,...args],{encoding:'utf8'}).trim();
 const canonicalRepository=url=>url.replace(/\.git\/?$/,'').replace(/\/$/,'').toLowerCase();
@@ -52,6 +54,13 @@ export async function extractionContext(root,graph,sourceId,{verifyCheckouts=fal
       if(!actual||actual.revision!==dep.revision||actual.repository!==dep.repository)throw Error(`Physlib overrides a Mathlib dependency: ${dep.name}`);
     }
   }
+  const physlib=environment.dependencies.find(d=>d.repository===sourceRepositories.physlib);
+  let physlibEnvironment=null;
+  if(physlib){
+    try{physlibEnvironment=await declarationEnvironment(path.join(environment.packagesDirectory,physlib.name),physlib.repository);}
+    catch(error){if(verifyCheckouts)throw error;}
+    if(physlibEnvironment&&(physlibEnvironment.revision!==physlib.revision||physlibEnvironment.toolchain!==environment.toolchain))throw Error('Physlib dependency environment mismatch.');
+  }
   const publicEnvironment=({packagesDirectory,...value})=>value;
   return {sourceId,environment:publicEnvironment(environment),dependencyMathlib:mathlib?{...mathlib,environmentId:mathlibEnvironment?.id??null}:null,
     dependencySearchPaths:environment.dependencies.map(d=>path.join(environment.packagesDirectory,d.name,'.lake/build/lib/lean')),
@@ -59,6 +68,7 @@ export async function extractionContext(root,graph,sourceId,{verifyCheckouts=fal
       if(!target||!target.resolved||!target.module)return {targetScope:'unresolved',targetResolved:target?.resolved??false,targetModule:target?.module??null,targetSource:null,targetRevision:null,targetEnvironmentId:null};
       if(localModules.has(target.module))return {targetScope:'internal',targetResolved:true,targetModule:target.module,targetSource:sourceId,targetRevision:graph.source.revision,targetEnvironmentId:environment.id};
       if(mathlib&&/^Mathlib(?:\.|$)/.test(target.module))return {targetScope:'external',targetResolved:true,targetModule:target.module,targetSource:'mathlib',targetRevision:mathlib.revision,targetEnvironmentId:mathlibEnvironment?.id??null};
+      if(physlib&&physlibModule.test(target.module))return {targetScope:'external',targetResolved:true,targetModule:target.module,targetSource:'physlib',targetRevision:physlib.revision,targetEnvironmentId:physlibEnvironment?.id??null};
       return {targetScope:'external',targetResolved:true,targetModule:target.module,targetSource:null,targetRevision:null,targetEnvironmentId:null};
     }};
 }

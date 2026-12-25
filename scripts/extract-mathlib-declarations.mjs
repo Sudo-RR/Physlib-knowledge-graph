@@ -223,7 +223,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1]
     else if(arg.startsWith('--')){const key=keys[arg],value=process.argv[++i];if(!key||!value)throw Error(`Invalid option ${arg}`);if(key==='module')modules.push(value);else options[key]=key==='batchSize'?Number(value):value;}
     else positional.push(arg);
   }
-  if(positional.length>3)throw Error('Usage: extract-mathlib-declarations.mjs [checkout] [graph.json] [output.json] [--source mathlib|physlib] [--skip-build] [--multi-pass] [--module name] [--lean executable] [--lake executable] [--batch-size n]');
+  if(positional.length>3)throw Error('Usage: extract-mathlib-declarations.mjs [checkout] [graph.json] [output.json] [--source mathlib|physlib|frontier] [--skip-build] [--multi-pass] [--module name] [--lean executable] [--lake executable] [--batch-size n]');
   const [root,graphFile,output]=positional;
   await extractMathlibDeclarations({...options,root,graphFile,output,...(modules.length?{modules}:{} )});
 }

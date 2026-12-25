@@ -66,10 +66,11 @@ async function walk(dir, root) {
   return result;
 }
 
-export async function buildGraph(root) {
+const physlibSource = { roots: ['Physlib', 'PhyslibAlpha', 'QuantumInfo'], repository: 'https://github.com/leanprover-community/physlib' };
+
+export async function buildGraph(root, { roots, repository, localRoots: declaredRoots } = physlibSource) {
   const sha = execFileSync('git', ['-C', root, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
-  if (execFileSync('git', ['-C', root, 'status', '--porcelain'], { encoding: 'utf8' }).trim()) throw new Error('Physlib checkout has uncommitted changes; use a clean checkout for a reproducible snapshot.');
-  const roots = ['Physlib', 'PhyslibAlpha', 'QuantumInfo'];
+  if (execFileSync('git', ['-C', root, 'status', '--porcelain'], { encoding: 'utf8' }).trim()) throw new Error('Source checkout has uncommitted changes; use a clean checkout for a reproducible snapshot.');
   const files = (await Promise.all(roots.map(r => walk(path.join(root, r), root)))).flat();
   for (const r of roots) files.push(`${r}.lean`);
   files.sort();
@@ -86,7 +87,7 @@ export async function buildGraph(root) {
   const externalImports = modules.flatMap(m => m.imports.filter(i => !localRoots.has(i.module.split('.')[0])).map(i => ({ source: m.id, target: i.module, line: i.line })));
   const unresolvedMapReferences = maps.flatMap(m => m.references.filter(p => !paths.has(p)).map(p => ({ map: m.path, path: p })));
   const toolchain = (await readFile(path.join(root, 'lean-toolchain'), 'utf8')).trim();
-  return { schemaVersion: 1, source: { repository: 'https://github.com/leanprover-community/physlib', revision: sha, generatedAt: new Date().toISOString(), toolchain, extractor: { name: 'physlib-source-scan', version: '1.3.0' }, method: 'source-header scan; API-map Lean References' }, counts: { modules: modules.length, maps: maps.length, imports: modules.reduce((n, m) => n + m.imports.length, 0), unresolvedLocalImports: unresolvedLocalImports.length, externalImports: externalImports.length, unresolvedMapReferences: unresolvedMapReferences.length }, modules, maps, unresolvedMapReferences, unresolvedLocalImports, externalImports };
+  return { schemaVersion: 1, source: { repository, ...(declaredRoots && { localRoots: declaredRoots }), revision: sha, generatedAt: new Date().toISOString(), toolchain, extractor: { name: 'physlib-source-scan', version: '1.3.0' }, method: 'source-header scan; API-map Lean References' }, counts: { modules: modules.length, maps: maps.length, imports: modules.reduce((n, m) => n + m.imports.length, 0), unresolvedLocalImports: unresolvedLocalImports.length, externalImports: externalImports.length, unresolvedMapReferences: unresolvedMapReferences.length }, modules, maps, unresolvedMapReferences, unresolvedLocalImports, externalImports };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

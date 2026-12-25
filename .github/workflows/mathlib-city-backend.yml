@@ -13,6 +13,9 @@ on:
       physlib_revision:
         description: Historical Physlib full SHA
         default: 22985cd1281c320ebf6a3dc30a2032c5b55ae83d
+      frontier_revision:
+        description: Optional PhyslibFrontier full SHA (historical profile only)
+        default: ''
       artifact_version:
         description: Immutable artifact version (never overwrites a release)
         default: v1
@@ -35,6 +38,7 @@ jobs:
           PROFILE: ${{ inputs.profile || 'upstream' }}
           MATHLIB: ${{ inputs.mathlib_revision }}
           PHYSLIB: ${{ inputs.physlib_revision }}
+          FRONTIER: ${{ inputs.frontier_revision }}
           VERSION: ${{ inputs.artifact_version || 'v1' }}
         run: python3 tools/resolve_graph_pins.py
       - uses: actions/setup-node@v4

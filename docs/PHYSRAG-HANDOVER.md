@@ -21,6 +21,14 @@ The `Mathlib City backend` workflow publishes immutable [GitHub Releases](https:
 
 Published and download-verified on 10 December 2026: [frozen v1 release](https://github.com/Sudo-RR/Physlib-knowledge-graph/releases/tag/city-frozen-v1-me97ceade1435e4c0bcdcc604f771a524fa375b94-p22985cd1281c320ebf6a3dc30a2032c5b55ae83d). Download both library archives, `bundle.json` and `SHA256SUMS` there. Each library includes its upstream license, schema and Python reader. All published checksum entries were verified after download; the Mathlib archive came from the matching Actions artifact and matched the release checksum exactly. No frozen-index join coverage is claimed; see the separate blocker below.
 
+## Optional PhyslibFrontier library
+
+A `historical` run can also take `frontier_revision`, a full PhyslibFrontier SHA. It adds a third library, `frontier`, to the release, and `-f<FULL_FRONTIER_SHA>` to its tag. There is no frontend for it, and the frozen and weekly profiles are unchanged. Frontier is fetched from `https://frontier.physlib.io/PhyslibFrontier`, its official host, and built in the same networkless worker.
+
+Frontier's links into Physlib and Mathlib carry the revision and environment ID of the dependencies it was built against. They join the bundle's Physlib or Mathlib only where those IDs are equal, which needs `physlib_revision` and `mathlib_revision` to be the ones in Frontier's `lake-manifest.json`.
+
+Not measured yet: no Frontier extraction has run.
+
 ## Measured frozen extraction
 
 [Run 48611496467](https://github.com/Sudo-RR/Physlib-knowledge-graph/actions/runs/48611496467) uses City commit `2b28ca2437f8d7aae920301932479a55cb9d5a09`. Both library builds, full extraction, offline validation, packaging, upload and the separate release publisher succeeded. Mathlib job: 17m7s; Physlib job: 1h3m47s; publisher: 59s. The earlier verified Mathlib `56a005855ea17e0b0958f73ec801ae140b0a1679` snapshot and its running backend were preserved.
