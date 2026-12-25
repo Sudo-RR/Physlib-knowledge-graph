@@ -25,7 +25,7 @@ Published and download-verified on 10 December 2026: [frozen v1 release](https:/
 
 A `historical` run can also take `frontier_revision`, a full PhyslibFrontier SHA. It adds a third library, `frontier`, to the release, and `-f<FULL_FRONTIER_SHA>` to its tag. There is no frontend for it, and the frozen and weekly profiles are unchanged. Frontier is fetched from `https://frontier.physlib.io/PhyslibFrontier`, its official host, and built in the same networkless worker.
 
-Frontier's links into Physlib and Mathlib carry the revision and environment ID of the dependencies it was built against. They join the bundle's Physlib or Mathlib only where those IDs are equal, which needs `physlib_revision` and `mathlib_revision` to be the ones in Frontier's `lake-manifest.json`.
+Frontier's links into Physlib and Mathlib carry the revision and environment ID of the dependencies it was built against. The three libraries are always aligned: the Mathlib and Physlib revisions come from Frontier's `lake-manifest.json`, and `mathlib_revision` and `physlib_revision` are ignored. Before publishing, `tools/assemble_graph_bundle.py` refuses the bundle unless the revisions, environment IDs and Lean toolchain all match. Its mode is `dependency-compatible`.
 
 Not measured yet: no Frontier extraction has run.
 

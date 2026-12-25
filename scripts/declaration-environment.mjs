@@ -63,6 +63,7 @@ export async function extractionContext(root,graph,sourceId,{verifyCheckouts=fal
   }
   const publicEnvironment=({packagesDirectory,...value})=>value;
   return {sourceId,environment:publicEnvironment(environment),dependencyMathlib:mathlib?{...mathlib,environmentId:mathlibEnvironment?.id??null}:null,
+    ...(physlib&&{dependencyPhyslib:{...physlib,environmentId:physlibEnvironment?.id??null}}),
     dependencySearchPaths:environment.dependencies.map(d=>path.join(environment.packagesDirectory,d.name,'.lake/build/lib/lean')),
     target(target){
       if(!target||!target.resolved||!target.module)return {targetScope:'unresolved',targetResolved:target?.resolved??false,targetModule:target?.module??null,targetSource:null,targetRevision:null,targetEnvironmentId:null};

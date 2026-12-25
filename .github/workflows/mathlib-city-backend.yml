@@ -14,7 +14,7 @@ on:
         description: Historical Physlib full SHA
         default: 22985cd1281c320ebf6a3dc30a2032c5b55ae83d
       frontier_revision:
-        description: Optional PhyslibFrontier full SHA (historical profile only)
+        description: Optional PhyslibFrontier full SHA (historical only); its lock file then sets the other two
         default: ''
       artifact_version:
         description: Immutable artifact version (never overwrites a release)

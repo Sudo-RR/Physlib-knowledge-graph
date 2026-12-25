@@ -81,6 +81,7 @@ test('Frontier links name the exact Physlib and Mathlib environments they were b
   assert.deepEqual(validateGraph(graph),[]);assert.equal(graph.source.revision,revision);
   assert.deepEqual(graph.modules.map(m=>m.id),['PhyslibFrontier','PhyslibFrontier.Probe']);assert.equal(graph.externalImports[0].target,'Physlib.Probe');
   const context=await extractionContext(root,graph,'frontier',{verifyCheckouts:true});
+  assert.equal(context.dependencyPhyslib.revision,physlibLock.rev);
   const link=module=>context.target({resolved:true,module});
   // The same identity a standalone Physlib extraction records, so a consumer can join the two.
   const standalone=closureIdentity({repository:sourceRepositories.physlib,revision:physlibLock.rev,toolchain:'leanprover/lean4:v4.37.1',dependencies:[{name:'mathlib',repository:sourceRepositories.mathlib,revision:mathlibLock.rev}]});
@@ -93,13 +94,36 @@ test('Frontier links name the exact Physlib and Mathlib environments they were b
 
 test('Frontier joins only an explicitly pinned historical selection',{skip:!process.env.PYTHON_BIN},async t=>{
   const root=await mkdtemp(path.join(tmpdir(),'city-pins-'));t.after(()=>rm(root,{recursive:true,force:true}));
-  const [m,p,f]=['a','b','c'].map(c=>c.repeat(40));let run=0;
+  // A local stand-in for Frontier, whose lock file names other revisions than the inputs do.
+  const [m,p,typed]=['a','b','c'].map(c=>c.repeat(40)),origin=path.join(root,'origin');let run=0;
+  const git=(...args)=>execFileSync('git',['-C',origin,...args],{encoding:'utf8',stdio:'pipe'}).trim();
+  const publish=async packages=>{await writeFile(path.join(origin,'lake-manifest.json'),JSON.stringify({packages}));git('add','.');git('-c','user.name=Test','-c','user.email=test@example.invalid','commit','-qm','fixture');return git('rev-parse','HEAD');};
+  await mkdir(origin);git('init','-q');git('config','uploadpack.allowAnySHA1InWant','true');
+  const lock=[{name:'Physlib',url:`${sourceRepositories.physlib}.git`,rev:p},{name:'mathlib',url:sourceRepositories.mathlib,rev:m}],f=await publish(lock);
   const resolve=async environment=>{const output=path.join(root,`${run++}`);
-    execFileSync(process.env.PYTHON_BIN,['tools/resolve_graph_pins.py'],{stdio:'pipe',env:{...process.env,VERSION:'v1',MATHLIB:m,PHYSLIB:p,GITHUB_OUTPUT:output,...environment}});return readFile(output,'utf8');};
+    execFileSync(process.env.PYTHON_BIN,['tools/resolve_graph_pins.py'],{stdio:'pipe',env:{...process.env,VERSION:'v1',MATHLIB:typed,PHYSLIB:typed,FRONTIER_REPOSITORY:origin,GITHUB_OUTPUT:output,...environment}});return readFile(output,'utf8');};
   const pinned=await resolve({PROFILE:'historical',FRONTIER:f});
   assert.match(pinned,new RegExp(`tag=city-historical-v1-m${m}-p${p}-f${f}\\n`));assert.match(pinned,/"source": "frontier"/);
   const without=await resolve({PROFILE:'historical',FRONTIER:''});
-  assert.match(without,new RegExp(`-p${p}\\n`));assert.doesNotMatch(without,/frontier/);
+  assert.match(without,new RegExp(`-m${typed}-p${typed}\\n`));assert.doesNotMatch(without,/frontier/);
   await assert.rejects(resolve({PROFILE:'frozen',FRONTIER:f}),/historical profile/);
   await assert.rejects(resolve({PROFILE:'historical',FRONTIER:'main'}),/full SHA/);
+  const unofficial=await publish([lock[0],{...lock[1],url:'https://github.com/someone/mathlib4'}]);
+  await assert.rejects(resolve({PROFILE:'historical',FRONTIER:unofficial}),/official Mathlib and Physlib/);
+});
+
+test('a bundle with Frontier is refused unless all three libraries are aligned',{skip:!process.env.PYTHON_BIN},async t=>{
+  const root=await mkdtemp(path.join(tmpdir(),'city-aligned-'));t.after(()=>rm(root,{recursive:true,force:true}));
+  const library=(sourceId,letter,extra={})=>({sourceId,revision:letter.repeat(40),environmentId:`sha256:${letter.repeat(64)}`,toolchain:'leanprover/lean4:v4.37.1',...extra});
+  const used=({revision,environmentId})=>({revision,environmentId});
+  const assemble=async libraries=>{for(const value of libraries){const name=`${value.sourceId}-${value.revision}`;await writeFile(path.join(root,`${name}.tar.gz`),name);
+      await writeFile(path.join(root,`${value.sourceId}.receipt.json`),JSON.stringify({...value,archive:`${name}.tar.gz`,archiveSha256:hash(name),manifest:`${name}/declarations.json`}));}
+    execFileSync(process.env.PYTHON_BIN,['tools/assemble_graph_bundle.py',root],{stdio:'pipe'});return JSON.parse(await readFile(path.join(root,'bundle.json'),'utf8'));};
+  const mathlib=library('mathlib','a'),physlib=library('physlib','b',{dependencyMathlib:used(mathlib)}),frontier=library('frontier','c',{dependencyMathlib:used(mathlib),dependencyPhyslib:used(physlib)});
+  assert.equal((await assemble([mathlib,{...physlib,dependencyMathlib:null}])).compatibility.mode,'independent');
+  const bundle=await assemble([mathlib,physlib,frontier]);assert.equal(bundle.compatibility.mode,'dependency-compatible');assert.deepEqual(Object.keys(bundle.libraries),['mathlib','physlib','frontier']);
+  const other='d'.repeat(40);
+  await assert.rejects(assemble([mathlib,physlib,{...frontier,dependencyPhyslib:{...used(physlib),revision:other}}]),/frontier was not built against the physlib/);
+  await assert.rejects(assemble([mathlib,{...physlib,dependencyMathlib:{...used(mathlib),environmentId:null}},frontier]),/physlib was not built against the mathlib/);
+  await assert.rejects(assemble([mathlib,physlib,{...frontier,toolchain:'leanprover/lean4:v4.38.0'}]),/different Lean toolchains/);
 });

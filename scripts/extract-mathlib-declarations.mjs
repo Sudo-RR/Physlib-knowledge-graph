@@ -106,7 +106,7 @@ export async function extractMathlibDeclarations({root='.physlib-source/.lake/pa
       environmentAdapterSha256:hash(await readFile(new URL('./declaration-environment.mjs',import.meta.url))),
       generatedAt:new Date().toISOString(),scope:'all kernel constants owned by requested modules, including generated constants',
       buildVerified:!skipBuild,
-      sourceId,environment:context.environment,environmentId:context.environment.id,dependencyMathlib:context.dependencyMathlib,
+      sourceId,environment:context.environment,environmentId:context.environment.id,dependencyMathlib:context.dependencyMathlib,...(context.dependencyPhyslib&&{dependencyPhyslib:context.dependencyPhyslib}),
       contract:{id:'city-declaration-graph',version:1},
       moduleInventoryModules:graph.modules.length,selectedModuleCount:requested.length,
       dependencySemantics:'Direct constants in types (statement), theorem values (proof), and other values (unspecified); external names remain unindexed.'};
@@ -138,7 +138,7 @@ export async function extractMathlibDeclarations({root='.physlib-source/.lake/pa
           for(let i=0;i<roots.length;i+=64)await run(lake,['build',...roots.slice(i,i+64).map(m=>`+${m}`)],{cwd:root});
         }
         context=await extractionContext(root,graph,sourceId,{verifyCheckouts:!skipBuild,selectedModules:requested});
-        source.environment=context.environment;source.environmentId=context.environment.id;source.dependencyMathlib=context.dependencyMathlib;
+        source.environment=context.environment;source.environmentId=context.environment.id;source.dependencyMathlib=context.dependencyMathlib;if(context.dependencyPhyslib)source.dependencyPhyslib=context.dependencyPhyslib;
         const list=path.join(temporary,'all.txt'),temporaryRaw=path.join(temporary,'all.ndjson');
         const rawKey=hash(JSON.stringify([graph.source.revision,graph.source.toolchain,source.extractorSha256,skipBuild,pending]));
         const raw=path.join(`${output}.raw`,`${rawKey}.ndjson`),rawMeta=`${raw}.meta`;
@@ -190,7 +190,7 @@ export async function extractMathlibDeclarations({root='.physlib-source/.lake/pa
         if(multiPass){
           if(!skipBuild)await run(lake,['build',...selected.map(m=>`+${m}`)],{cwd:root});
           context=await extractionContext(root,graph,sourceId,{verifyCheckouts:!skipBuild,selectedModules:requested});
-          source.environment=context.environment;source.environmentId=context.environment.id;source.dependencyMathlib=context.dependencyMathlib;
+          source.environment=context.environment;source.environmentId=context.environment.id;source.dependencyMathlib=context.dependencyMathlib;if(context.dependencyPhyslib)source.dependencyPhyslib=context.dependencyPhyslib;
           await writeFile(list,selected.join('\n'));
           await run(lean,['--run',extractor,list,file],{cwd:root,env});
         }

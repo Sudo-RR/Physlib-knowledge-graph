@@ -47,7 +47,7 @@ def package(directory, destination):
         for file in ('tools/physrag_artifacts.py', 'schemas/city-declaration-graph-v1.schema.json', 'LICENSE.txt'):
             output.add(root / file, arcname=f'{directory.name}/sdk/{Path(file).name}', recursive=False)
     receipt = {'schemaVersion': 1, 'sourceId': source['sourceId'], 'revision': source['revision'], 'toolchain': source['toolchain'],
-               'environmentId': source['environmentId'], 'dependencyMathlib': source.get('dependencyMathlib'),
+               'environmentId': source['environmentId'], 'dependencyMathlib': source.get('dependencyMathlib'), 'dependencyPhyslib': source.get('dependencyPhyslib'),
                'manifest': f'{directory.name}/declarations.json', 'sha256': digest(directory / 'declarations.json'),
                'archive': archive.name, 'archiveSha256': digest(archive), 'compressedBytes': archive.stat().st_size,
                'uncompressedDataBytes': sum(file.stat().st_size for file in files), 'metrics': metrics,
